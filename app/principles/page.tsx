@@ -1,464 +1,269 @@
 "use client";
+import { MotionConfig, animate, motion, useMotionValue, type PanInfo } from "framer-motion";
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { Nav } from "@/components/Nav";
-import { tokens } from "@/lib/tokens";
-import { TrendingUp, TrendingDown, Zap, Layers, Eye, Heart } from "lucide-react";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { PriceTicker } from "@/components/ui/PriceTicker";
+import { usePriceTick, useReduceMotion } from "@/lib/hooks";
+import { duration, ease, sheetPhysics, spring } from "@/lib/motion";
+import { cn } from "@/lib/utils";
 
 export default function PrinciplesPage() {
   return (
     <>
-      <div style={{ minHeight: "100dvh", background: "var(--bg)", paddingBottom: 100 }}>
-        <header
-          style={{
-            position: "sticky",
-            top: 0,
-            background: "rgba(10,11,13,0.92)",
-            backdropFilter: "blur(16px)",
-            WebkitBackdropFilter: "blur(16px)",
-            borderBottom: "1px solid var(--border)",
-            padding: "16px 20px 12px",
-            zIndex: 20,
-          }}
-        >
-          <h1 style={{ margin: 0, fontSize: "18px", fontWeight: 800, letterSpacing: "-0.02em" }}>
-            Motion Principles
-          </h1>
-          <p style={{ margin: "2px 0 0", fontSize: "11px", color: "var(--text-muted)" }}>
-            The rules that make every interaction feel right
-          </p>
-        </header>
+      <PageHeader title="Motion principles" subtitle="The rules behind every animation in this app" />
+      <main id="main" className="mx-auto max-w-[480px] px-4 pt-5 pb-32">
+        <p className="text-sm leading-relaxed text-fg-2">
+          A trading screen moves constantly, so motion here has one job: tell you what changed and why, then get out of the way. Each
+          rule below is enforced by a token in <Code>lib/motion.ts</Code>, and each demo uses the same components as the app.
+        </p>
 
-        <main style={{ maxWidth: 480, margin: "0 auto", padding: "20px 16px" }}>
-          <Intro />
-          <Section
-            icon={Zap}
-            title="Speed hierarchy"
-            description="Animations serve the user's mental model, not decoration. Fast for state changes the user caused; slower for system-driven transitions."
-          >
-            <SpeedDemo />
-          </Section>
+        <Rule n={1} title="Speed follows cause" body="Feedback for something you did is near-instant. Change the system made gets a little longer, so it reads as information rather than flicker.">
+          <DurationLadder />
+        </Rule>
 
-          <Section
-            icon={Layers}
-            title="Spring physics"
-            description="Springs over durations. A spring defined by stiffness + damping produces motion that naturally decelerates to rest — no easing curves needed."
-          >
-            <SpringDemo />
-          </Section>
+        <Rule n={2} title="Springs for anything the hand touches" body="Sheets, thumbs and buttons use springs. A spring keeps its velocity when interrupted, so a gesture reversed mid-flight never snaps or restarts. Tap twice quickly to see the difference.">
+          <SpringVsEase />
+        </Rule>
 
-          <Section
-            icon={TrendingUp}
-            title="Price flash + roll"
-            description="When a price ticks up or down, two signals fire: a background flash (color) and a vertical roll (position). Never jarring — the flash decays over 600ms."
-          >
-            <PriceTickDemo />
-          </Section>
+        <Rule n={3} title="A price change is three signals, not one" body="Digits roll in the direction of the move, the button flashes and decays over 900ms, and an arrow appears. Color is never the only cue.">
+          <PriceDemo />
+        </Rule>
 
-          <Section
-            icon={Eye}
-            title="Reduced motion"
-            description="prefers-reduced-motion removes decorative animations but preserves layout transitions. The UI is fully usable — not just static."
-          >
-            <ReducedMotionNote />
-          </Section>
+        <Rule n={4} title="Dismiss on intent, not position" body={`The trade sheet projects where a flick is heading: offset + velocity × ${sheetPhysics.lookahead}s. Past ${sheetPhysics.dismissFraction * 100}% of the sheet height it closes; otherwise it springs home. Drag the card.`}>
+          <FlickDemo />
+        </Rule>
 
-          <Section
-            icon={Heart}
-            title="Accessibility cues"
-            description="Color is never the only signal. Up/down is communicated with arrows + icons + ARIA labels. Focus states are always visible."
-          >
-            <AccessibilityDemo />
-          </Section>
+        <Rule n={5} title="When not to animate" body="Restraint is most of the job.">
+          <ul className="grid gap-2 text-sm text-fg-2">
+            {[
+              "Prices that didn't change. A poll that returns the same number renders nothing new.",
+              "Typing. The amount field echoes every keystroke instantly; only the derived payout eases toward its new value.",
+              "Layout. Movement uses transform and opacity only, so nothing reflows mid-frame.",
+              "Repeats. Cards stagger in once on load, not on every refresh.",
+            ].map((t) => (
+              <li key={t} className="flex gap-2">
+                <span className="mt-2 size-1 shrink-0 rounded-full bg-accent" aria-hidden="true" />
+                {t}
+              </li>
+            ))}
+          </ul>
+        </Rule>
 
-          <TokenTable />
-        </main>
-      </div>
-      <Nav />
+        <Rule n={6} title="Reduced motion means a different design, not no design" body="With prefers-reduced-motion on, movement is swapped for something that carries the same meaning.">
+          <table className="w-full text-left text-xs">
+            <thead className="text-fg-3">
+              <tr>
+                <th className="pb-2 font-semibold">Element</th>
+                <th className="pb-2 font-semibold">Default</th>
+                <th className="pb-2 font-semibold">Reduced</th>
+              </tr>
+            </thead>
+            <tbody className="text-fg-2 [&_td]:border-t [&_td]:border-line [&_td]:py-2 [&_td]:pr-2">
+              <tr><td>Price change</td><td>Roll + flash + arrow</td><td>Crossfade + arrow, held 1.6s</td></tr>
+              <tr><td>Trade sheet</td><td>Spring up from below</td><td>Fade in place</td></tr>
+              <tr><td>P&amp;L numbers</td><td>Spring count</td><td>Jump to value</td></tr>
+              <tr><td>Live dot, skeleton</td><td>Pulse, shimmer</td><td>Static</td></tr>
+              <tr><td>Nav indicator</td><td>Slides between tabs</td><td>Moves instantly</td></tr>
+            </tbody>
+          </table>
+        </Rule>
+
+        <section className="mt-10" aria-labelledby="tokens">
+          <h2 id="tokens" className="text-base font-bold text-fg">
+            Tokens
+          </h2>
+          <p className="mt-1 text-xs text-fg-3">Read from lib/motion.ts at build time, so this table can&apos;t drift from the code.</p>
+          <div className="mt-3 overflow-hidden rounded-card border border-line bg-surface font-mono text-xs">
+            {[
+              ...Object.entries(spring).map(([k, v]) => [`spring.${k}`, `k ${v.stiffness} · c ${v.damping}${"mass" in v ? ` · m ${v.mass}` : ""}`]),
+              ...Object.entries(duration).map(([k, v]) => [`duration.${k}`, `${Math.round(v * 1000)}ms`]),
+              ...Object.entries(ease).map(([k, v]) => [`ease.${k}`, `[${v.join(", ")}]`]),
+            ].map(([k, v]) => (
+              <div key={k} className="flex justify-between gap-4 border-b border-line px-4 py-2.5 last:border-0">
+                <span className="text-accent">{k}</span>
+                <span className="text-fg-2">{v}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      </main>
     </>
   );
 }
 
-function Intro() {
+function Rule({ n, title, body, children }: { n: number; title: string; body: string; children: React.ReactNode }) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ ...tokens.motion.spring }}
-      style={{
-        background: "var(--surface)",
-        border: "1px solid var(--border)",
-        borderRadius: 20,
-        padding: "20px",
-        marginBottom: "20px",
-      }}
-    >
-      <p style={{ margin: 0, fontSize: "13px", lineHeight: 1.65, color: "var(--text-secondary)" }}>
-        I built BigShot Bets — a live sports arbitrage platform across 50+ sportsbooks — and a Polymarket
-        copy-trading app. Both shipped fast but felt generic. Live Ticket is the trading experience I
-        wish those products had: every micro-interaction earned, no jank, nothing gratuitous.
-      </p>
-      <p style={{ margin: "10px 0 0", fontSize: "13px", lineHeight: 1.65, color: "var(--text-secondary)" }}>
-        These are the five principles that guide every animated element in this app.
-      </p>
-    </motion.div>
+    <section className="mt-8" aria-labelledby={`rule-${n}`}>
+      <div className="flex items-baseline gap-3">
+        <span className="font-mono text-xs text-accent">{String(n).padStart(2, "0")}</span>
+        <h2 id={`rule-${n}`} className="text-base font-bold text-fg">
+          {title}
+        </h2>
+      </div>
+      <p className="mt-1.5 text-sm leading-relaxed text-fg-3">{body}</p>
+      <div className="mt-3 rounded-card border border-line bg-surface p-4">{children}</div>
+    </section>
   );
 }
 
-function Section({
-  icon: Icon,
-  title,
-  description,
-  children,
-}: {
-  icon: React.ComponentType<{ size?: number; style?: React.CSSProperties }>;
-  title: string;
-  description: string;
-  children: React.ReactNode;
-}) {
+function Code({ children }: { children: React.ReactNode }) {
+  return <code className="rounded bg-raised px-1 py-0.5 font-mono text-[0.85em] text-fg">{children}</code>;
+}
+
+function DemoButton({ onClick, children, pressed }: { onClick: () => void; children: React.ReactNode; pressed?: boolean }) {
   return (
-    <motion.section
-      initial={{ opacity: 0, y: 16 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-40px" }}
-      transition={tokens.motion.springGentle}
-      style={{ marginBottom: "24px" }}
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={pressed}
+      className={cn(
+        "h-9 rounded-chip border px-3 text-xs font-semibold transition-colors",
+        pressed ? "border-accent bg-accent/12 text-accent" : "border-line bg-raised text-fg-2 hover:text-fg",
+      )}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "10px" }}>
-        <div
-          style={{
-            width: 32,
-            height: 32,
-            borderRadius: 10,
-            background: "var(--accent-dim)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            flexShrink: 0,
-          }}
-        >
-          <Icon size={16} style={{ color: "var(--accent)" }} />
-        </div>
-        <div>
-          <h2 style={{ margin: 0, fontSize: "15px", fontWeight: 700, color: "var(--text-primary)" }}>
-            {title}
-          </h2>
-          <p style={{ margin: "2px 0 0", fontSize: "12px", color: "var(--text-muted)", lineHeight: 1.4 }}>
-            {description}
-          </p>
-        </div>
-      </div>
-      <div
-        style={{
-          background: "var(--surface)",
-          border: "1px solid var(--border)",
-          borderRadius: 16,
-          padding: "16px",
-        }}
-      >
-        {children}
-      </div>
-    </motion.section>
+      {children}
+    </button>
   );
 }
 
-function SpeedDemo() {
-  const [key, setKey] = useState(0);
+function DurationLadder() {
+  const [run, setRun] = useState(0);
+  const rows = [
+    { label: "Press feedback", d: duration.press },
+    { label: "State change", d: duration.base },
+    { label: "System change", d: duration.slow },
+  ];
   return (
     <div>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "10px", marginBottom: "12px" }}>
-        {[
-          { label: "Fast (120ms)", ms: 120, name: "Button tap" },
-          { label: "Normal (200ms)", ms: 200, name: "Sheet open" },
-          { label: "Slow (350ms)", ms: 350, name: "Page enter" },
-        ].map(({ label, ms, name }) => (
-          <div key={label} style={{ textAlign: "center" }}>
-            <motion.div
-              key={key + label}
-              initial={{ scale: 0.8, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ duration: ms / 1000, ease: tokens.motion.easeOut }}
-              style={{
-                height: 48,
-                background: "var(--accent-dim)",
-                borderRadius: 10,
-                marginBottom: "6px",
-                border: "1px solid var(--accent)30",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontSize: "11px",
-                color: "var(--accent)",
-                fontWeight: 600,
-              }}
-            >
-              {ms}ms
-            </motion.div>
-            <p style={{ margin: 0, fontSize: "10px", color: "var(--text-muted)" }}>{name}</p>
+      <div className="grid gap-3">
+        {rows.map(({ label, d }) => (
+          <div key={label} className="flex items-center gap-3">
+            <span className="w-28 shrink-0 text-xs text-fg-2">{label}</span>
+            <div className="relative h-6 flex-1 overflow-hidden rounded-full bg-raised">
+              <motion.div
+                key={run}
+                className="absolute inset-y-1 left-1 w-4 rounded-full bg-accent"
+                initial={{ x: 0 }}
+                animate={{ x: run ? 180 : 0 }}
+                transition={{ duration: d, ease: ease.out }}
+              />
+            </div>
+            <span className="w-12 text-right font-mono text-xs text-fg-3">{Math.round(d * 1000)}ms</span>
           </div>
         ))}
       </div>
-      <button
-        onClick={() => setKey((k) => k + 1)}
-        style={{
-          width: "100%",
-          padding: "10px",
-          borderRadius: 10,
-          background: "var(--surface-raised)",
-          border: "1px solid var(--border)",
-          color: "var(--text-secondary)",
-          fontSize: "13px",
-          fontWeight: 600,
-          cursor: "pointer",
-        }}
-      >
-        Replay ↻
-      </button>
+      <div className="mt-4">
+        <DemoButton onClick={() => setRun((r) => r + 1)}>Play</DemoButton>
+      </div>
     </div>
   );
 }
 
-function SpringDemo() {
-  const [pos, setPos] = useState(0);
+function SpringVsEase() {
+  const [on, setOn] = useState(false);
   return (
     <div>
-      <p style={{ margin: "0 0 12px", fontSize: "12px", color: "var(--text-muted)" }}>
-        Tap to toggle — watch the deceleration
-      </p>
-      <div
-        style={{
-          height: 60,
-          background: "var(--surface-raised)",
-          borderRadius: 14,
-          position: "relative",
-          cursor: "pointer",
-          border: "1px solid var(--border)",
-        }}
-        onClick={() => setPos((p) => (p === 0 ? 1 : 0))}
-        role="button"
-        aria-label="Toggle spring demo"
-        tabIndex={0}
-        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") setPos((p) => (p === 0 ? 1 : 0)); }}
-      >
-        <motion.div
-          animate={{ x: pos === 0 ? 8 : "calc(100% - 56px)" }}
-          transition={{ type: "spring", stiffness: 400, damping: 35 }}
-          style={{
-            width: 48,
-            height: 44,
-            top: 8,
-            position: "absolute",
-            borderRadius: 10,
-            background: "var(--accent)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            fontSize: "11px",
-            fontWeight: 700,
-            color: "#000",
-          }}
-        >
-          {pos === 0 ? "Snap!" : "Back!"}
-        </motion.div>
-      </div>
-      <p style={{ margin: "10px 0 0", fontSize: "11px", color: "var(--text-muted)", lineHeight: 1.4 }}>
-        stiffness: 400 · damping: 35 — snappy, never bouncy. For the bottom sheet: stiffness 320, damping 32.
-      </p>
+      {(["Spring", "Ease in-out"] as const).map((kind) => (
+        <div key={kind} className="mb-3 flex items-center gap-3">
+          <span className="w-20 shrink-0 text-xs text-fg-2">{kind}</span>
+          <div className="relative h-8 flex-1 rounded-full bg-raised">
+            <motion.div
+              className={cn("absolute top-1 left-1 size-6 rounded-full", kind === "Spring" ? "bg-accent" : "bg-fg-3")}
+              animate={{ x: on ? 190 : 0 }}
+              transition={kind === "Spring" ? spring.snappy : { duration: 0.5, ease: ease.inOut }}
+            />
+          </div>
+        </div>
+      ))}
+      <DemoButton onClick={() => setOn((v) => !v)}>Toggle</DemoButton>
     </div>
   );
 }
 
-function PriceTickDemo() {
-  const [price, setPrice] = useState({ value: 54, dir: "flat" as "up" | "down" | "flat", key: 0 });
+function PriceDemo() {
+  const [reducedPreview, setReducedPreview] = useState(false);
+  const osReduced = useReduceMotion();
+  return (
+    <MotionConfig reducedMotion={reducedPreview ? "always" : "user"}>
+      <PriceDemoInner />
+      <div className="mt-4 flex items-center gap-2">
+        <DemoButton pressed={reducedPreview || osReduced} onClick={() => setReducedPreview((v) => !v)}>
+          Preview reduced motion
+        </DemoButton>
+        {osReduced && <span className="text-xs text-fg-3">Your OS already has it on.</span>}
+      </div>
+    </MotionConfig>
+  );
+}
 
-  const tick = (dir: "up" | "down") => {
-    setPrice((p) => ({
-      value: dir === "up" ? Math.min(98, p.value + 3) : Math.max(2, p.value - 3),
-      dir,
-      key: p.key + 1,
-    }));
+function PriceDemoInner() {
+  const [cents, setCents] = useState(54);
+  const tick = usePriceTick(cents);
+  const reduce = useReduceMotion();
+  const move = (d: number) => setCents((c) => Math.min(98, Math.max(2, c + d)));
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <DemoButton onClick={() => move(-3)}>−3¢</DemoButton>
+      <div className="relative flex h-14 flex-1 items-center justify-center overflow-hidden rounded-control border border-line bg-raised">
+        {tick && !reduce && (
+          <motion.span
+            key={tick.n}
+            aria-hidden="true"
+            className={cn("absolute inset-0", tick.dir === "up" ? "bg-up/15" : "bg-down/15")}
+            initial={{ opacity: 1 }}
+            animate={{ opacity: 0 }}
+            transition={{ duration: duration.flash, ease: ease.out }}
+          />
+        )}
+        <PriceTicker cents={cents} tick={tick} className="relative text-3xl" />
+      </div>
+      <DemoButton onClick={() => move(3)}>+3¢</DemoButton>
+    </div>
+  );
+}
+
+function FlickDemo() {
+  const y = useMotionValue(0);
+  const [readout, setReadout] = useState<string | null>(null);
+  const HEIGHT = 120;
+
+  const onDragEnd = (_: unknown, info: PanInfo) => {
+    const projected = info.offset.y + info.velocity.y * sheetPhysics.lookahead;
+    const dismiss = projected > HEIGHT * sheetPhysics.dismissFraction;
+    setReadout(
+      `${Math.round(info.offset.y)}px + ${Math.round(info.velocity.y)}px/s × ${sheetPhysics.lookahead} = ${Math.round(projected)}px → ${dismiss ? "dismiss" : "stay"}`,
+    );
+    if (dismiss) {
+      animate(y, 200, spring.sheet).then(() => animate(y, 0, { ...spring.gentle, delay: 0.3 }));
+    } else {
+      animate(y, 0, spring.sheet);
+    }
   };
 
   return (
     <div>
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: "20px",
-          marginBottom: "16px",
-        }}
-      >
-        <button
-          onClick={() => tick("down")}
-          aria-label="Tick price down"
-          style={{
-            width: 44,
-            height: 44,
-            borderRadius: "50%",
-            background: "var(--down-dim)",
-            border: "1px solid var(--down)30",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            cursor: "pointer",
-          }}
+      <div className="relative h-52 overflow-hidden rounded-control border border-dashed border-line bg-bg">
+        <div
+          className="pointer-events-none absolute inset-x-0 border-t border-dashed border-accent/40"
+          style={{ top: 24 + HEIGHT * sheetPhysics.dismissFraction }}
+          aria-hidden="true"
+        />
+        <motion.div
+          drag="y"
+          dragConstraints={{ top: 0, bottom: 0 }}
+          dragElastic={{ top: 0.05, bottom: 0.9 }}
+          onDragEnd={onDragEnd}
+          style={{ y, height: HEIGHT }}
+          className="absolute inset-x-6 top-6 cursor-grab touch-none rounded-2xl border border-line-strong bg-raised active:cursor-grabbing"
+          aria-hidden="true"
         >
-          <TrendingDown size={18} style={{ color: "var(--down)" }} />
-        </button>
-
-        <span
-          key={price.key}
-          className={price.dir === "up" ? "flash-up" : price.dir === "down" ? "flash-down" : ""}
-          style={{
-            fontSize: "36px",
-            fontWeight: 800,
-            color: price.dir === "up" ? "var(--up)" : price.dir === "down" ? "var(--down)" : "var(--text-primary)",
-            tabularNums: "tabular-nums",
-            padding: "0 8px",
-            borderRadius: 10,
-            transition: "color 0.2s",
-            fontVariantNumeric: "tabular-nums",
-          } as React.CSSProperties}
-        >
-          {price.value}¢
-        </span>
-
-        <button
-          onClick={() => tick("up")}
-          aria-label="Tick price up"
-          style={{
-            width: 44,
-            height: 44,
-            borderRadius: "50%",
-            background: "var(--up-dim)",
-            border: "1px solid var(--up)30",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            cursor: "pointer",
-          }}
-        >
-          <TrendingUp size={18} style={{ color: "var(--up)" }} />
-        </button>
+          <div className="mx-auto mt-2 h-1.5 w-10 rounded-full bg-line-strong" />
+          <p className="mt-8 text-center text-xs text-fg-3">Drag or flick me down</p>
+        </motion.div>
       </div>
-      <p style={{ margin: 0, fontSize: "11px", color: "var(--text-muted)", lineHeight: 1.5, textAlign: "center" }}>
-        Flash: 600ms background decay. Color: transitions in 200ms. Both fire on tick.
+      <p className="mt-3 min-h-4 font-mono text-xs text-fg-2" aria-live="polite">
+        {readout ?? "Dashed line = dismiss threshold for a slow drag"}
       </p>
     </div>
-  );
-}
-
-function ReducedMotionNote() {
-  return (
-    <div>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
-        <div style={{ background: "var(--surface-raised)", borderRadius: 12, padding: "12px" }}>
-          <p style={{ margin: "0 0 6px", fontSize: "11px", fontWeight: 700, color: "var(--accent)", letterSpacing: "0.06em" }}>MOTION ON</p>
-          <p style={{ margin: 0, fontSize: "11px", color: "var(--text-secondary)", lineHeight: 1.4 }}>
-            Springs, flashes, rolls, fill animation, sheet entrance
-          </p>
-        </div>
-        <div style={{ background: "var(--surface-raised)", borderRadius: 12, padding: "12px" }}>
-          <p style={{ margin: "0 0 6px", fontSize: "11px", fontWeight: 700, color: "var(--gold)", letterSpacing: "0.06em" }}>MOTION OFF</p>
-          <p style={{ margin: 0, fontSize: "11px", color: "var(--text-secondary)", lineHeight: 1.4 }}>
-            Instant transitions, no flashes, layout still responds
-          </p>
-        </div>
-      </div>
-      <p style={{ margin: "12px 0 0", fontSize: "11px", color: "var(--text-muted)", lineHeight: 1.4 }}>
-        Every animation uses CSS <code style={{ background: "var(--surface-raised)", padding: "1px 4px", borderRadius: 4 }}>@media (prefers-reduced-motion: reduce)</code>{" "}
-        and Framer Motion's built-in reduced motion awareness. The experience degrades gracefully — it doesn't break.
-      </p>
-    </div>
-  );
-}
-
-function AccessibilityDemo() {
-  return (
-    <div>
-      <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-        <Row label="Price up" color="var(--up)" icon={<TrendingUp size={14} />} ariaLabel="price rising" />
-        <Row label="Price down" color="var(--down)" icon={<TrendingDown size={14} />} ariaLabel="price falling" />
-        <Row label="Neutral" color="var(--text-muted)" icon={<span style={{ fontSize: 14 }}>–</span>} ariaLabel="price stable" />
-      </div>
-      <p style={{ margin: "12px 0 0", fontSize: "11px", color: "var(--text-muted)", lineHeight: 1.4 }}>
-        Color + icon + ARIA label: three distinct channels. No colorblind user misses a tick direction.
-      </p>
-    </div>
-  );
-}
-
-function Row({ label, color, icon, ariaLabel }: { label: string; color: string; icon: React.ReactNode; ariaLabel: string }) {
-  return (
-    <div
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: "10px",
-        background: "var(--surface-raised)",
-        padding: "10px 12px",
-        borderRadius: 10,
-      }}
-    >
-      <span aria-label={ariaLabel} style={{ color, display: "flex", alignItems: "center" }}>{icon}</span>
-      <span style={{ flex: 1, fontSize: "13px", color: "var(--text-secondary)" }}>{label}</span>
-      <code style={{ fontSize: "11px", color, background: "rgba(0,0,0,0.3)", padding: "2px 6px", borderRadius: 5 }}>
-        {color}
-      </code>
-    </div>
-  );
-}
-
-function TokenTable() {
-  const rows = [
-    { token: "spring", value: "stiffness 400, damping 35", use: "Buttons, chips" },
-    { token: "springGentle", value: "stiffness 260, damping 28", use: "Card entrances" },
-    { token: "springSheet", value: "stiffness 320, damping 32", use: "Bottom sheet" },
-    { token: "fast", value: "120ms", use: "Button tap feedback" },
-    { token: "normal", value: "200ms", use: "State transitions" },
-    { token: "slow", value: "350ms", use: "Page entrances" },
-    { token: "easeOut", value: "[0, 0, 0.2, 1]", use: "Entrances" },
-    { token: "easeIn", value: "[0.4, 0, 1, 1]", use: "Exits" },
-  ];
-
-  return (
-    <motion.section
-      initial={{ opacity: 0, y: 16 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true }}
-      transition={tokens.motion.springGentle}
-    >
-      <h2 style={{ margin: "0 0 12px", fontSize: "15px", fontWeight: 700, color: "var(--text-primary)" }}>
-        Token reference
-      </h2>
-      <div
-        style={{
-          background: "var(--surface)",
-          border: "1px solid var(--border)",
-          borderRadius: 16,
-          overflow: "hidden",
-        }}
-      >
-        {rows.map((r, i) => (
-          <div
-            key={r.token}
-            style={{
-              display: "grid",
-              gridTemplateColumns: "auto 1fr auto",
-              gap: "10px",
-              padding: "10px 14px",
-              borderBottom: i < rows.length - 1 ? "1px solid var(--border)" : "none",
-              alignItems: "center",
-            }}
-          >
-            <code style={{ fontSize: "12px", color: "var(--accent)", fontWeight: 600 }}>{r.token}</code>
-            <span style={{ fontSize: "11px", color: "var(--text-secondary)" }}>{r.value}</span>
-            <span style={{ fontSize: "10px", color: "var(--text-muted)", textAlign: "right" }}>{r.use}</span>
-          </div>
-        ))}
-      </div>
-    </motion.section>
   );
 }
