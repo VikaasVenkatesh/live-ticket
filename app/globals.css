@@ -1,26 +1,76 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg: #0a0b0d;
+  --surface: #111318;
+  --surface-raised: #181c24;
+  --border: #1e2330;
+  --text-primary: #f0f2f7;
+  --text-secondary: #8892a4;
+  --text-muted: #4a5568;
+  --accent: #4f8ef7;
+  --accent-dim: #1e3a6e;
+  --up: #22c55e;
+  --up-dim: #052e16;
+  --down: #ef4444;
+  --down-dim: #2d0a0a;
+  --gold: #f59e0b;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+* { box-sizing: border-box; }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background: var(--bg);
+  color: var(--text-primary);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--bg);
+  overscroll-behavior: none;
+}
+
+::-webkit-scrollbar { width: 0px; }
+
+@keyframes rollUp {
+  from { transform: translateY(100%); opacity: 0; }
+  to   { transform: translateY(0);    opacity: 1; }
+}
+@keyframes rollDown {
+  from { transform: translateY(-100%); opacity: 0; }
+  to   { transform: translateY(0);     opacity: 1; }
+}
+.roll-up   { animation: rollUp   0.18s cubic-bezier(0.0, 0.0, 0.2, 1) forwards; }
+.roll-down { animation: rollDown 0.18s cubic-bezier(0.0, 0.0, 0.2, 1) forwards; }
+
+@keyframes flashUp {
+  0%   { background: var(--up-dim); }
+  70%  { background: var(--up-dim); }
+  100% { background: transparent; }
+}
+@keyframes flashDown {
+  0%   { background: var(--down-dim); }
+  70%  { background: var(--down-dim); }
+  100% { background: transparent; }
+}
+.flash-up   { animation: flashUp   0.7s ease-out forwards; }
+.flash-down { animation: flashDown 0.7s ease-out forwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  .roll-up, .roll-down, .flash-up, .flash-down { animation: none !important; }
+}
+
+@keyframes shimmer {
+  from { background-position: 200% 0; }
+  to   { background-position: -200% 0; }
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
 }
