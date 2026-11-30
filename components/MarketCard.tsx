@@ -1,168 +1,99 @@
 "use client";
 import { motion } from "framer-motion";
-import { TrendingUp, TrendingDown, Minus } from "lucide-react";
-import type { MarketWithHistory } from "@/hooks/useMarkets";
-import { PriceDisplay } from "./PriceDisplay";
-import { Sparkline } from "./Sparkline";
-import { formatVolume } from "@/lib/utils";
-import { tokens } from "@/lib/tokens";
+import { memo } from "react";
+import { usePriceTick, useReduceMotion } from "@/lib/hooks";
+import { duration, ease, spring } from "@/lib/motion";
+import type { MarketState } from "@/lib/store";
+import { sideCents, type Side } from "@/lib/types";
+import { cn, formatVolume } from "@/lib/utils";
+import { LeaguePill, LiveDot } from "./ui/Badges";
+import { PriceTicker } from "./ui/PriceTicker";
+import { Sparkline } from "./ui/Sparkline";
 
-type Props = {
-  market: MarketWithHistory;
-  onSelectYes: () => void;
-  onSelectNo: () => void;
-  index: number;
-};
+type Props = { market: MarketState; index: number; onTrade: (marketId: string, side: Side) => void };
 
-const SPORT_EMOJI: Record<string, string> = {
-  NBA: "🏀",
-  NFL: "🏈",
-  MLB: "⚾",
-  Soccer: "⚽",
-  Tennis: "🎾",
-  NHL: "🏒",
-};
-
-export function MarketCard({ market, onSelectYes, onSelectNo, index }: Props) {
-  const sport = market.sport ?? "";
-  const emoji = SPORT_EMOJI[sport] ?? "🎯";
-  const yesDir = market.yesPrice > market.prevYesPrice ? "up" : market.yesPrice < market.prevYesPrice ? "down" : "flat";
-  const noDir = market.noPrice > market.prevNoPrice ? "up" : market.noPrice < market.prevNoPrice ? "down" : "flat";
+export const MarketCard = memo(function MarketCard({ market, index, onTrade }: Props) {
+  const titleId = `market-${market.id}`;
+  const [a, b] = market.outcomes;
 
   return (
     <motion.article
-      initial={{ opacity: 0, y: 20 }}
+      aria-labelledby={titleId}
+      initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ ...tokens.motion.spring, delay: index * 0.06 }}
-      style={{
-        background: "var(--surface)",
-        border: "1px solid var(--border)",
-        borderRadius: "var(--radius-lg)",
-        padding: "16px",
-        display: "flex",
-        flexDirection: "column",
-        gap: "12px",
-      }}
+      transition={{ ...spring.gentle, delay: Math.min(index, 6) * 0.04 }}
+      className="rounded-card border border-line bg-surface p-4"
     >
-      {/* Header */}
-      <div style={{ display: "flex", alignItems: "flex-start", gap: "10px" }}>
-        <span style={{ fontSize: "20px", lineHeight: 1 }} aria-label={sport}>
-          {emoji}
-        </span>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <p
-            style={{
-              margin: 0,
-              fontSize: "13px",
-              fontWeight: 600,
-              color: "var(--text-primary)",
-              lineHeight: 1.35,
-              overflow: "hidden",
-              display: "-webkit-box",
-              WebkitLineClamp: 2,
-              WebkitBoxOrient: "vertical",
-            }}
-          >
-            {market.title}
-          </p>
-          {market.score && (
-            <p style={{ margin: "4px 0 0", fontSize: "11px", color: "var(--gold)", fontWeight: 500 }}>
-              🔴 {market.score}
-            </p>
+      <div className="flex items-center gap-2 text-xs font-semibold">
+        <LeaguePill>{market.league}</LeaguePill>
+        <GameStatus market={market} />
+        <span className="ml-auto text-fg-3">{formatVolume(market.volume24h)} vol</span>
+      </div>
+
+      <div className="mt-3 flex items-center justify-between gap-3">
+        <h2 id={titleId} className="min-w-0 text-[15px] leading-snug font-semibold text-fg">
+          {market.binary ? (
+            market.title
+          ) : (
+            <>
+              {a.label} <span className="font-normal text-fg-3">vs</span> {b.label}
+            </>
           )}
-        </div>
-        <div style={{ flexShrink: 0 }}>
-          <Sparkline data={market.priceHistory} width={60} height={22} />
-        </div>
+        </h2>
+        <Sparkline values={market.history} width={68} height={26} className="shrink-0" />
       </div>
 
-      {/* Buttons */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
-        <TradeButton
-          label="Yes"
-          price={market.yesPrice}
-          prevPrice={market.prevYesPrice}
-          dir={yesDir}
-          variant="yes"
-          onClick={onSelectYes}
-        />
-        <TradeButton
-          label="No"
-          price={market.noPrice}
-          prevPrice={market.prevNoPrice}
-          dir={noDir}
-          variant="no"
-          onClick={onSelectNo}
-        />
-      </div>
-
-      {/* Footer */}
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          borderTop: "1px solid var(--border)",
-          paddingTop: "8px",
-        }}
-      >
-        <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>
-          Vol {formatVolume(market.volume24h)}
-        </span>
-        <DirectionIcon dir={yesDir} />
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <TradeButton label={a.label} cents={sideCents(market.price, 0)} onClick={() => onTrade(market.id, 0)} />
+        <TradeButton label={b.label} cents={sideCents(market.price, 1)} onClick={() => onTrade(market.id, 1)} />
       </div>
     </motion.article>
   );
-}
+});
 
-function TradeButton({
-  label,
-  price,
-  prevPrice,
-  dir,
-  variant,
-  onClick,
-}: {
-  label: string;
-  price: number;
-  prevPrice: number;
-  dir: "up" | "down" | "flat";
-  variant: "yes" | "no";
-  onClick: () => void;
-}) {
-  const bg = variant === "yes" ? "var(--up-dim)" : "var(--down-dim)";
-  const borderColor = variant === "yes" ? "var(--up)" : "var(--down)";
-  const textColor = variant === "yes" ? "var(--up)" : "var(--down)";
-
+function GameStatus({ market }: { market: MarketState }) {
+  if (!market.live) {
+    const t = market.startTime ? new Date(market.startTime) : null;
+    return <span className="text-fg-3">{t ? t.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "Upcoming"}</span>;
+  }
   return (
-    <motion.button
-      whileTap={{ scale: 0.96 }}
-      onClick={onClick}
-      aria-label={`Trade ${label} at ${Math.round(price * 100)} cents`}
-      style={{
-        background: bg,
-        border: `1px solid ${borderColor}20`,
-        borderRadius: "var(--radius-md)",
-        padding: "10px 8px",
-        cursor: "pointer",
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        gap: "2px",
-      }}
-    >
-      <span style={{ fontSize: "11px", fontWeight: 600, color: textColor, letterSpacing: "0.05em" }}>
-        {label.toUpperCase()}
+    <span className="inline-flex items-center gap-1.5 text-fg">
+      <LiveDot />
+      <span className="sr-only">Live,</span>
+      <span className="font-mono tabular-nums">
+        {[market.period, market.elapsed].filter(Boolean).join(" ")}
+        {market.score && <span className="text-fg-2"> · {market.score}</span>}
       </span>
-      <PriceDisplay price={price} prevPrice={prevPrice} size="md" />
-    </motion.button>
+    </span>
   );
 }
 
-function DirectionIcon({ dir }: { dir: "up" | "down" | "flat" }) {
-  if (dir === "up")
-    return <TrendingUp size={13} style={{ color: "var(--up)" }} aria-label="price rising" />;
-  if (dir === "down")
-    return <TrendingDown size={13} style={{ color: "var(--down)" }} aria-label="price falling" />;
-  return <Minus size={13} style={{ color: "var(--text-muted)" }} aria-label="price stable" />;
+function TradeButton({ label, cents, onClick }: { label: string; cents: number; onClick: () => void }) {
+  const tick = usePriceTick(cents);
+  const reduce = useReduceMotion();
+
+  return (
+    <motion.button
+      type="button"
+      onClick={onClick}
+      whileTap={{ scale: 0.97 }}
+      transition={spring.press}
+      aria-label={`Buy ${label} at ${cents} cents`}
+      className="relative flex min-h-12 items-center justify-between gap-2 overflow-hidden rounded-control border border-line bg-raised px-3 text-left transition-colors duration-150 hover:border-line-strong active:bg-line"
+    >
+      {/* Flash is a decaying overlay (opacity only). Under reduced motion the arrow + color carry the change instead. */}
+      {tick && !reduce && (
+        <motion.span
+          key={tick.n}
+          aria-hidden="true"
+          className={cn("absolute inset-0", tick.dir === "up" ? "bg-up/15" : "bg-down/15")}
+          initial={{ opacity: 1 }}
+          animate={{ opacity: 0 }}
+          transition={{ duration: duration.flash, ease: ease.out }}
+        />
+      )}
+      <span className="relative truncate text-sm font-medium text-fg-2">{label}</span>
+      <PriceTicker className="relative text-base" cents={cents} tick={tick} />
+    </motion.button>
+  );
 }
