@@ -5,7 +5,7 @@ A mobile-first trading interface for live sports prediction markets, where every
 **Live:** [live-ticket-psi.vercel.app](https://live-ticket-psi.vercel.app) · open it on your phone, or in a mobile viewport
 
 <p align="center">
-  <img src="docs/media/demo.gif" alt="Screen recording: live NBA prices tick on market cards; a trade sheet springs up, $100 is selected, a swipe fills the order with an undo toast; the position appears in the portfolio; a ticket is flicked away; the motion principles page demos price-change cues and reduced motion." width="320">
+  <img src="docs/media/demo.gif" alt="Screen recording: live NBA prices tick on market cards; a trade sheet springs up, $100 is selected, a swipe fills the order with an undo toast; the position appears in the portfolio; a ticket is flicked away; the motion principles page demos price-change cues and reduced motion." width="300">
 </p>
 <p align="center"><sub>30 seconds, recorded with Playwright on a 390×844 viewport against the live site. <a href="docs/media/demo.mp4">Full-quality MP4</a>.</sub></p>
 

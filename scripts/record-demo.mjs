@@ -65,7 +65,7 @@ const ctx = await browser.newContext({
   deviceScaleFactor: 2,
   hasTouch: true,
   colorScheme: "dark",
-  recordVideo: { dir: raw, size: { width: W * 2, height: H * 2 } },
+  recordVideo: { dir: raw, size: { width: W, height: H } },
 });
 await ctx.addInitScript(touchIndicator);
 const page = await ctx.newPage();
@@ -128,6 +128,6 @@ const webm = join(raw, readdirSync(raw).find((f) => f.endsWith(".webm")));
 mkdirSync(OUT, { recursive: true });
 const skip = "0.3";
 execFileSync(ffmpeg, ["-y", "-ss", skip, "-i", webm, "-vf", "fps=30,format=yuv420p", "-c:v", "libx264", "-preset", "slow", "-crf", "24", "-movflags", "+faststart", "-an", join(OUT, "demo.mp4")], { stdio: "ignore" });
-execFileSync(ffmpeg, ["-y", "-ss", skip, "-i", webm, "-vf", "fps=15,scale=320:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle", join(OUT, "demo.gif")], { stdio: "ignore" });
+execFileSync(ffmpeg, ["-y", "-ss", skip, "-i", webm, "-vf", "fps=12,scale=300:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle", join(OUT, "demo.gif")], { stdio: "ignore" });
 rmSync(raw, { recursive: true, force: true });
 console.log(`Recorded ${seconds.toFixed(1)}s → ${OUT}demo.mp4, demo.gif`);
