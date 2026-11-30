@@ -1,113 +1,50 @@
-// Realistic simulated sports markets — used as fallback when Polymarket API is unreachable
-import type { Market } from "./polymarket";
+// Fallback feed when Polymarket is unreachable. Always labeled "Simulated" in the UI.
+import type { Market } from "./types";
 
-export const SIMULATED_MARKETS: Market[] = [
-  {
-    id: "sim-nba-lakers-warriors",
-    conditionId: "sim-1",
-    title: "Lakers vs Warriors — Will LA win?",
-    question: "Will the Los Angeles Lakers win tonight's game vs Golden State Warriors?",
-    yesTokenId: "sim-yes-1",
-    noTokenId: "sim-no-1",
-    yesPrice: 0.54,
-    noPrice: 0.46,
-    volume24h: 284000,
-    endDate: new Date(Date.now() + 4 * 3600_000).toISOString(),
-    active: true,
-    sport: "NBA",
-    homeTeam: "LAL",
-    awayTeam: "GSW",
-    score: "Q3 · 74-71",
-  },
-  {
-    id: "sim-nfl-chiefs-bills",
-    conditionId: "sim-2",
-    title: "Chiefs vs Bills — Kansas City to cover -3?",
-    question: "Will the Kansas City Chiefs cover the -3 spread vs Buffalo Bills?",
-    yesTokenId: "sim-yes-2",
-    noTokenId: "sim-no-2",
-    yesPrice: 0.48,
-    noPrice: 0.52,
-    volume24h: 512000,
-    endDate: new Date(Date.now() + 2 * 3600_000).toISOString(),
-    active: true,
-    sport: "NFL",
-    homeTeam: "KC",
-    awayTeam: "BUF",
-    score: "Q4 · 24-21",
-  },
-  {
-    id: "sim-mlb-yankees-redsox",
-    conditionId: "sim-3",
-    title: "Yankees vs Red Sox — Will NY win?",
-    question: "Will the New York Yankees beat the Boston Red Sox today?",
-    yesTokenId: "sim-yes-3",
-    noTokenId: "sim-no-3",
-    yesPrice: 0.62,
-    noPrice: 0.38,
-    volume24h: 97000,
-    endDate: new Date(Date.now() + 1.5 * 3600_000).toISOString(),
-    active: true,
-    sport: "MLB",
-    homeTeam: "NYY",
-    awayTeam: "BOS",
-    score: "7th · 5-3",
-  },
-  {
-    id: "sim-ucl-madrid-city",
-    conditionId: "sim-4",
-    title: "Real Madrid vs Man City — Madrid to win?",
-    question: "Will Real Madrid win vs Manchester City in the UCL quarter-final?",
-    yesTokenId: "sim-yes-4",
-    noTokenId: "sim-no-4",
-    yesPrice: 0.41,
-    noPrice: 0.59,
-    volume24h: 1240000,
-    endDate: new Date(Date.now() + 0.75 * 3600_000).toISOString(),
-    active: true,
-    sport: "Soccer",
-    homeTeam: "RMA",
-    awayTeam: "MCI",
-    score: "75' · 1-2",
-  },
-  {
-    id: "sim-tennis-djokovic-alcaraz",
-    conditionId: "sim-5",
-    title: "Djokovic vs Alcaraz — Djokovic wins set 3?",
-    question: "Will Novak Djokovic win the third set vs Carlos Alcaraz?",
-    yesTokenId: "sim-yes-5",
-    noTokenId: "sim-no-5",
-    yesPrice: 0.35,
-    noPrice: 0.65,
-    volume24h: 44000,
-    endDate: new Date(Date.now() + 0.5 * 3600_000).toISOString(),
-    active: true,
-    sport: "Tennis",
-    homeTeam: "DJO",
-    awayTeam: "ALC",
-    score: "2-1 sets",
-  },
-  {
-    id: "sim-nba-celtics-heat",
-    conditionId: "sim-6",
-    title: "Celtics vs Heat — Boston to win?",
-    question: "Will the Boston Celtics beat the Miami Heat tonight?",
-    yesTokenId: "sim-yes-6",
-    noTokenId: "sim-no-6",
-    yesPrice: 0.71,
-    noPrice: 0.29,
-    volume24h: 183000,
-    endDate: new Date(Date.now() + 3.5 * 3600_000).toISOString(),
-    active: true,
-    sport: "NBA",
-    homeTeam: "BOS",
-    awayTeam: "MIA",
-    score: "LIVE",
-  },
+type Seed = [league: string, home: string, away: string, price: number, period: string, elapsed: string, score: string, vol: number];
+
+const SEEDS: Seed[] = [
+  ["NBA", "Lakers", "Warriors", 0.54, "Q3", "06:41", "74-71", 412_000],
+  ["NFL", "Chiefs", "Bills", 0.48, "Q4", "09:12", "24-21", 1_280_000],
+  ["NHL", "Rangers", "Bruins", 0.44, "P2", "11:03", "1-1", 96_000],
+  ["NBA", "Celtics", "Heat", 0.71, "Q2", "03:55", "48-39", 233_000],
+  ["Soccer", "Real Madrid", "Man City", 0.41, "2H", "68'", "1-2", 640_000],
+  ["MLB", "Yankees", "Red Sox", 0.62, "7th", "", "5-3", 121_000],
 ];
 
-// Tick simulation — returns new price within ±3¢, clamped to [0.02, 0.98]
-export function simulateTick(price: number): number {
-  const delta = (Math.random() - 0.5) * 0.06;
-  return Math.max(0.02, Math.min(0.98, price + delta));
+// Deterministic so server and client agree and the fallback looks the same on every load.
+function seededHistory(end: number, seed: number): number[] {
+  let x = seed * 9301 + 49297;
+  const rand = () => ((x = (x * 9301 + 49297) % 233280) / 233280);
+  const out = [end];
+  for (let i = 0; i < 29; i++) out.unshift(Math.min(0.97, Math.max(0.03, out[0] + (rand() - 0.5) * 0.03)));
+  return out;
+}
+
+export function simulatedMarkets(): Market[] {
+  return SEEDS.map(([league, a, b, price, period, elapsed, score, vol], i) => ({
+    history: seededHistory(price, i + 1),
+    id: `sim-${i}`,
+    title: `${a} vs ${b}`,
+    binary: false,
+    league,
+    live: true,
+    score,
+    period,
+    elapsed: elapsed || undefined,
+    outcomes: [
+      { label: a, tokenId: `sim-${i}-a` },
+      { label: b, tokenId: `sim-${i}-b` },
+    ],
+    price,
+    volume24h: vol,
+  }));
+}
+
+/** Small mean-reverting random walk so the fallback feed reads like a real book. Not every market moves every tick. */
+export function simulateTick(price: number, anchor: number): number {
+  if (Math.random() < 0.55) return price;
+  const drift = (anchor - price) * 0.08;
+  const shock = (Math.random() - 0.5) * 0.04;
+  return Math.min(0.97, Math.max(0.03, Math.round((price + drift + shock) * 1000) / 1000));
 }

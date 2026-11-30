@@ -1,13 +1,17 @@
-import { NextResponse } from "next/server";
-import { fetchSportsMarkets } from "@/lib/polymarket";
-import { SIMULATED_MARKETS } from "@/lib/simulation";
+import { NextResponse, connection } from "next/server";
+import { fetchSportsGames } from "@/lib/polymarket";
+import { simulatedMarkets } from "@/lib/simulation";
+import type { MarketsResponse } from "@/lib/types";
+
+const NO_STORE = { "cache-control": "no-store" };
 
 export async function GET() {
+  await connection();
   try {
-    const markets = await fetchSportsMarkets(12);
-    if (markets.length === 0) throw new Error("no markets");
-    return NextResponse.json({ markets, simulated: false });
+    const markets = await fetchSportsGames(10);
+    if (markets.length < 2) throw new Error("not enough live games");
+    return NextResponse.json<MarketsResponse>({ source: "live", markets }, { headers: NO_STORE });
   } catch {
-    return NextResponse.json({ markets: SIMULATED_MARKETS, simulated: true });
+    return NextResponse.json<MarketsResponse>({ source: "simulated", markets: simulatedMarkets() }, { headers: NO_STORE });
   }
 }
