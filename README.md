@@ -6,7 +6,7 @@
 
 > _Recorded from the live app on a 390×844 mobile viewport._
 
-**Live:** [live-ticket.vercel.app](https://live-ticket.vercel.app) · **Repo:** [VikaasVenkatesh/live-ticket](https://github.com/VikaasVenkatesh/live-ticket)
+**Live:** [live-ticket-psugnnxvy-vikaasvenkateshs-projects.vercel.app](https://live-ticket-psugnnxvy-vikaasvenkateshs-projects.vercel.app) · **Repo:** [VikaasVenkatesh/live-ticket](https://github.com/VikaasVenkatesh/live-ticket)
 
 ---
 
